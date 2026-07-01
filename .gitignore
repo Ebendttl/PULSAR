@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+move/build/
+.vercel/
+.netlify/
+
+# Environment — never commit secrets
+.env
+.env.*
+!.env.example
+
+# Tooling
+*.log
+.DS_Store
+coverage/
+*.tsbuildinfo
