@@ -1,7 +1,9 @@
 [package]
-name = "pulsar_launchpad"
-edition = "2024.beta"
-version = "1.0.0"
+name = "pulsar"
+edition = "2024"
+version = "2.0.0"
+license = "MIT"
+authors = ["Ebendttl"]
 
 [dependencies]
 
