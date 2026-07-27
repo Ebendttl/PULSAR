@@ -18,7 +18,6 @@ use std::string::String;
 use sui::balance::{Self, Balance};
 use sui::clock::Clock;
 use sui::coin::{Self, Coin};
-use sui::display;
 use sui::event;
 use sui::package;
 use sui::sui::SUI;
@@ -61,7 +60,7 @@ const ENoAccess: u64 = 18;
 
 // === Structs ===
 
-/// One-time witness, used to claim the Publisher for `Pass` Display.
+/// One-time witness, used to claim the Publisher for `Pass`.
 public struct DROP has drop {}
 
 public struct Drop has key {
@@ -148,25 +147,11 @@ public struct DropPauseToggled has copy, drop {
 
 // === Init ===
 
+/// Claims the Publisher for `Pass`. Display V1 can no longer be created on
+/// chain, so the deploy script registers a Display V2 object for `Pass`
+/// through `0x2::display_registry` using this Publisher.
 fun init(otw: DROP, ctx: &mut TxContext) {
-    let publisher = package::claim(otw, ctx);
-
-    let mut pass_display = display::new<Pass>(&publisher, ctx);
-    pass_display.add(b"name".to_string(), b"{title} · Pass #{edition}".to_string());
-    pass_display.add(
-        b"description".to_string(),
-        b"Collector pass for \"{title}\" by {artist}. Unlocks Seal-encrypted content on PULSAR.".to_string(),
-    );
-    pass_display.add(
-        b"image_url".to_string(),
-        b"https://aggregator.walrus-testnet.walrus.space/v1/blobs/{cover_blob_id}".to_string(),
-    );
-    pass_display.add(b"project_url".to_string(), b"https://github.com/Ebendttl/PULSAR".to_string());
-    pass_display.add(b"creator".to_string(), b"{artist}".to_string());
-    pass_display.update_version();
-
-    transfer::public_transfer(publisher, ctx.sender());
-    transfer::public_transfer(pass_display, ctx.sender());
+    transfer::public_transfer(package::claim(otw, ctx), ctx.sender());
 }
 
 // === Creator API ===
