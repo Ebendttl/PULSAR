@@ -1,0 +1,12 @@
+{
+  "network": "testnet",
+  "packageId": "0xbd5d2a06da01fc3d67da8df2e9487fbe1437c1321795962d267d6925c669d20a",
+  "protocolId": "0x5aca00726431fe549740c97324d554cb24357dd943cf74b592b29a748b73f82c",
+  "adminCapId": "0x36d98f937f810c940994e7feffde9bc9a051ba78743ff3c5aac540ed918f9189",
+  "transferPolicyId": "0x9dd17d8002e7aeb9e173a2f02bdc1a6cd145b050d8237fae2834888bbd532a7e",
+  "upgradeCapId": "0x4712ec0ca565cb5afe1ce8cc74635b40b1623780f863038e7dbe0d09e736a340",
+  "publisherId": "0x4d091ab69ddf4bcc065e6a8aaf8055ac54251eec54f0a9ee9ae57e699d455468",
+  "digest": "96yW1GgcaZbAa9ioNktE3f5p2ycrewvNoiBBgGtWNHiq",
+  "publishedAt": "2026-12-02T13:09:14.688Z",
+  "publisher": "0x6f5dbc53060dee42e60c12d650d53567d92820f0736a92e87988bb00de0a9420"
+}
