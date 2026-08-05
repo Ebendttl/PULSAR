@@ -1,24 +1,34 @@
 {
-  "name": "pulsar-launchpad",
-  "version": "1.0.0",
+  "name": "pulsar",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "@mysten/dapp-kit-react": "^2.0.3",
-    "@mysten/sui": "^2.17.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "@mysten/dapp-kit-react": "2.1.45",
+    "@mysten/enoki": "1.5.0",
+    "@mysten/seal": "1.5.4",
+    "@mysten/sui": "2.39.1",
+    "@tanstack/react-query": "5.90.21",
+    "motion": "12.43.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "7.9.6"
   },
   "devDependencies": {
-    "@types/react": "^18.3.1",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.1",
-    "typescript": "^5.5.3",
-    "vite": "^5.4.1"
+    "@types/node": "22.19.3",
+    "@types/react": "18.3.27",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
   }
 }
