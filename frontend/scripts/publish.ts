@@ -1,42 +1,22 @@
 #!/usr/bin/env node
 // Publishes the Move package over gRPC and records the created object IDs.
 //
-//   node scripts/publish.mjs [testnet|mainnet]
+//   node scripts/publish.ts [testnet|mainnet]
 //
 // Signs with SUI_PRIVATE_KEY (suiprivkey...) if set, otherwise with the
 // active address from the local Sui CLI keystore.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SuiGrpcClient } from "@mysten/sui/grpc";
-import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
-import { decodeSuiPrivateKey } from "@mysten/sui/cryptography";
 import { Transaction } from "@mysten/sui/transactions";
-import { fromBase64 } from "@mysten/sui/utils";
+import { loadSigner } from "./signer.ts";
 
 const network = process.argv[2] ?? "testnet";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const moveDir = join(root, "move");
-
-function loadSigner() {
-  if (process.env.SUI_PRIVATE_KEY) {
-    const { secretKey } = decodeSuiPrivateKey(process.env.SUI_PRIVATE_KEY);
-    return Ed25519Keypair.fromSecretKey(secretKey);
-  }
-  const config = join(homedir(), ".sui/sui_config");
-  const active = readFileSync(join(config, "client.yaml"), "utf8").match(/active_address:\s*"?(0x[0-9a-f]+)/)?.[1];
-  const keys = JSON.parse(readFileSync(join(config, "sui.keystore"), "utf8"));
-  for (const entry of keys) {
-    const bytes = fromBase64(entry);
-    if (bytes[0] !== 0) continue; // ed25519 only
-    const kp = Ed25519Keypair.fromSecretKey(bytes.slice(1));
-    if (kp.toSuiAddress() === active) return kp;
-  }
-  throw new Error(`No ed25519 key for active address ${active}`);
-}
 
 const { modules, dependencies } = JSON.parse(
   execFileSync("sui", ["move", "build", "--dump-bytecode-as-base64", "--ignore-chain"], {
@@ -46,7 +26,7 @@ const { modules, dependencies } = JSON.parse(
   })
     .trim()
     .split("\n")
-    .pop(),
+    .pop()!,
 );
 
 const signer = loadSigner();
@@ -70,7 +50,7 @@ await client.waitForTransaction({ digest: txn.digest });
 
 const types = txn.objectTypes ?? {};
 const created = txn.effects.changedObjects.filter((o) => o.idOperation === "Created");
-const find = (suffix) => created.find((o) => types[o.objectId]?.endsWith(suffix))?.objectId;
+const find = (suffix: string) => created.find((o) => types[o.objectId]?.endsWith(suffix))?.objectId;
 const packageId = created.find((o) => types[o.objectId] === "package")?.objectId
   ?? created.find((o) => !types[o.objectId])?.objectId;
 
@@ -82,7 +62,7 @@ display.setSender(sender);
 const [displayObj, displayCap] = display.moveCall({
   target: "0x2::display_registry::new_with_publisher",
   typeArguments: [passType],
-  arguments: [display.object("0xd"), display.object(publisherId)],
+  arguments: [display.object("0xd"), display.object(publisherId!)],
 });
 const fields = {
   name: "{title} · Pass #{edition}",
