@@ -49,7 +49,7 @@ const price = 10_000_000n; // 0.01 SUI
 const created = await run(
   createDropTx(
     {
-      title: "E2E Signal",
+      title: "[e2e] Signal",
       artist: "PULSAR CI",
       description: "Automated end-to-end check",
       category: 5,

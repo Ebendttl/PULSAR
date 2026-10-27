@@ -7,7 +7,7 @@ import { PulsarCanvas } from "../components/PulsarCanvas.tsx";
 import { useDrops, useMints, useNow, useProtocolStats } from "../hooks/data.ts";
 import { NETWORK, ZK_LOGIN_ENABLED } from "../lib/config.ts";
 import { bpsToPercent, formatSui, shortAddress, timeAgo } from "../lib/format.ts";
-import { dropPhase } from "../lib/models.ts";
+import { dropPhase, isTestDrop } from "../lib/models.ts";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -25,7 +25,7 @@ export function Home() {
   const featured = useMemo(() => {
     const order = { live: 0, upcoming: 1, soldout: 2, ended: 3, paused: 4, draft: 5 };
     return (drops.data ?? [])
-      .filter((d) => d.isLive)
+      .filter((d) => d.isLive && !isTestDrop(d))
       .sort((a, b) => order[dropPhase(a, now)] - order[dropPhase(b, now)] || b.createdAt - a.createdAt)
       .slice(0, 6);
   }, [drops.data, now]);

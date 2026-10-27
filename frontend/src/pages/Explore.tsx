@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { DropCard, DropGridSkeleton } from "../components/DropBits.tsx";
 import { useDrops, useNow } from "../hooks/data.ts";
 import { CATEGORIES } from "../lib/config.ts";
-import { dropPhase, type Phase } from "../lib/models.ts";
+import { dropPhase, isTestDrop, type Phase } from "../lib/models.ts";
 
 const STATUS: { label: string; phases: Phase[] | null }[] = [
   { label: "All", phases: null },
@@ -25,6 +25,7 @@ export function Explore() {
     return (drops.data ?? []).filter(
       (d) =>
         d.isLive &&
+        !isTestDrop(d) &&
         (!category || d.category === category) &&
         (!phases || phases.includes(dropPhase(d, now))) &&
         (!q || d.title.toLowerCase().includes(q) || d.artist.toLowerCase().includes(q)),

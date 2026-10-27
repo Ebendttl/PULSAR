@@ -132,6 +132,14 @@ export function parseMintEvent(bcsBytes: Uint8Array, digest: string): MintEvent 
   };
 }
 
+/**
+ * Drops created by scripts/e2e.ts stay on-chain (the protocol is
+ * permissionless) but are kept out of discovery surfaces.
+ */
+export function isTestDrop(drop: Pick<Drop, "title" | "artist">): boolean {
+  return drop.title.startsWith("[e2e]") || drop.artist === "PULSAR CI";
+}
+
 export type Phase = "draft" | "upcoming" | "live" | "paused" | "soldout" | "ended";
 
 export function dropPhase(drop: Drop, now: number): Phase {
