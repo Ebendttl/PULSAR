@@ -39,7 +39,7 @@
   margin-top: 26px;
   font-size: clamp(54px, 9.2vw, 140px);
   font-weight: 800;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.042em;
   line-height: 0.9;
 }
 
@@ -191,7 +191,7 @@
   margin-top: 14px;
   font-size: clamp(38px, 5.4vw, 72px);
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
   line-height: 0.95;
 }
 
@@ -396,7 +396,7 @@ code {
   margin-top: 16px;
   font-size: clamp(40px, 6vw, 84px);
   font-weight: 700;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.038em;
   line-height: 0.95;
 }
 
@@ -430,6 +430,7 @@ code {
 }
 
 .drop-art {
+  isolation: isolate;
   position: sticky;
   top: calc(var(--header-h) + 24px);
 }
@@ -466,7 +467,7 @@ code {
   margin-top: 22px;
   font-size: clamp(42px, 5.6vw, 80px);
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   line-height: 0.92;
   overflow-wrap: anywhere;
 }
