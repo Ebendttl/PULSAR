@@ -45,7 +45,22 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
   return {
     plugins: [react(), apiRoutes()],
-    build: { target: "es2022", sourcemap: true },
+    build: {
+      target: "es2022",
+      sourcemap: true,
+      rollupOptions: {
+        output: {
+          // Long-lived vendor chunks: app deploys don't bust SDK caches.
+          manualChunks: {
+            react: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
+            sui: ["@mysten/sui/grpc", "@mysten/sui/graphql", "@mysten/sui/transactions", "@mysten/sui/bcs"],
+            wallet: ["@mysten/dapp-kit-react", "@mysten/enoki"],
+            seal: ["@mysten/seal"],
+            motion: ["motion/react"],
+          },
+        },
+      },
+    },
     test: { environment: "node", include: ["src/**/*.test.ts", "api/**/*.test.ts"] },
   };
 });
