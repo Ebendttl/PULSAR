@@ -1,177 +1,162 @@
-# PULSAR: Sponsored Decoupled NFT Launchpad on Sui & Walrus
+<div align="center">
 
-PULSAR is a high-performance, decentralized NFT launchpad deployed on the Sui blockchain that utilizes the Walrus network for secure, content-addressed asset storage. By integrating the **Krilly Walrus Sponsor SDK**, PULSAR eliminates the transaction friction associated with media hosting, allowing creators to upload digital assets without purchasing or holding WAL tokens.
+# PULSAR
+
+**Own the drop. Unlock the art.**
+
+Creator drops on Sui for musicians, filmmakers and artists. Every release is encrypted with **Seal**, stored on **Walrus**, and unlocked only by fans who hold the pass on **Sui**.
+
+[![CI](https://github.com/Ebendttl/PULSAR/actions/workflows/ci.yml/badge.svg)](https://github.com/Ebendttl/PULSAR/actions/workflows/ci.yml)
+![Network](https://img.shields.io/badge/Sui-testnet-4da2ff)
+![Move tests](https://img.shields.io/badge/Move%20tests-26%20passing-7cf7d4)
+![License](https://img.shields.io/badge/license-MIT-f2efe8)
+
+<img src="docs/screenshots/home.jpg" alt="PULSAR landing page with the live pulsar visual and on-chain stats" width="100%" />
+
+</div>
 
 ---
 
-## 🌌 Core Value Proposition
+## The problem
 
-In standard Web3 NFT platforms, decentralized storage hosting fees (e.g., Arweave, IPFS, Walrus) must be paid upfront by the creator or user, creating a dual-token friction (requiring both the network's gas token and the storage protocol's token). 
+Lagos creators go viral every day. Getting paid is the hard part. A track blows up on social media, gets ripped and reposted within hours, and the artist sees none of it. Platforms take large cuts and pay out slowly. Fans who would gladly pay the artist directly have no simple way to do it, and most don't own crypto.
 
-PULSAR resolves this by introducing a **Sponsored Storage Pipeline**:
-1. **Decoupled Billing:** Creators sign/authorize metadata and payload uploads, while storage costs are paid by a centralized sponsor account via a REST API gateway.
-2. **On-chain Attestation:** The resulting content-addressed `blob_id` and contract metadata are permanently bound to the minted `PulsarNFT` object on the Sui network.
-3. **Content Addressability:** Images are instantly retrievable via public Walrus Aggregators, guaranteeing data integrity.
+## What PULSAR does
 
----
+A creator uploads cover art and the full work: a track, a short film, a photo set, a zine. PULSAR **encrypts the work in the browser with Seal**, stores the ciphertext on **Walrus**, and lists a limited run of numbered **passes** on Sui. A fan who collects a pass can unlock the work, forever, on any device. Nobody else can, including PULSAR.
 
-## 🛠️ System Architecture
+| For fans | For creators |
+| --- | --- |
+| Collect a numbered pass in one tap | Launch a drop in about two minutes |
+| Unlock and play the work instantly, decrypted on-device | Keep **97.5%** of every primary sale (fee capped on-chain at 10%) |
+| Own it in your wallet; resell it on Kiosk marketplaces | Earn a royalty you choose (up to 20%) on every resale |
+| Optional Google sign-in (zkLogin) and sponsored gas | Withdraw any time; pause a drop; schedule an opening |
 
-PULSAR divides its architecture into three main boundaries: Client Interface, Sponsorship Wrapper, and On-chain Smart Contract.
+## See it
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/explore.jpg" alt="Explore page listing drops discovered from on-chain events" /></td>
+<td width="50%"><img src="docs/screenshots/drop.jpg" alt="Drop page with price, supply and collect button" /></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/unlock.jpg" alt="Decrypted artwork shown after unlocking with a pass" /></td>
+<td><img src="docs/screenshots/studio.jpg" alt="Creator studio with sales KPIs and withdraw controls" /></td>
+</tr>
+</table>
+
+## Live on Sui testnet
+
+| Object | ID |
+| --- | --- |
+| Package | [`0xbd5d…d20a`](https://suiscan.xyz/testnet/object/0xbd5d2a06da01fc3d67da8df2e9487fbe1437c1321795962d267d6925c669d20a) |
+| Protocol (shared) | [`0x5aca…f82c`](https://suiscan.xyz/testnet/object/0x5aca00726431fe549740c97324d554cb24357dd943cf74b592b29a748b73f82c) |
+| `TransferPolicy<Pass>` | [`0x9dd1…2a7e`](https://suiscan.xyz/testnet/object/0x9dd17d8002e7aeb9e173a2f02bdc1a6cd145b050d8237fae2834888bbd532a7e) |
+
+Five demo drops are live, with original procedural art, a synthesised Amapiano-style track and original prose (see [`scripts/demo_assets.py`](frontend/scripts/demo_assets.py)). No mints were faked: every collect you see on the site is real.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Creator
+    participant App as PULSAR app
+    participant W as Walrus
+    participant Sui as Sui (pulsar::drop)
+    participant Seal as Seal key servers
+    actor F as Fan
+
+    C->>App: cover + work + price/supply/royalty
+    App->>W: upload cover (public)
+    App->>Sui: create_drop → Drop (shared) + CreatorCap
+    App->>App: Seal-encrypt work, identity = dropId ‖ nonce
+    App->>W: upload ciphertext
+    App->>Sui: publish(cap, drop, blobId) → live
+
+    F->>Sui: mint(drop, payment) → Pass #n
+    Note over Sui: 2.5% → Protocol, 97.5% → drop revenue
+    F->>App: Unlock
+    App->>Seal: session key + seal_approve(id, pass, drop)
+    Seal->>Sui: dry-run seal_approve
+    Sui-->>Seal: ok (sender owns a pass for this drop)
+    Seal-->>App: key shares (2-of-2)
+    App->>W: fetch ciphertext
+    App-->>F: decrypt locally and play
+```
+
+## Built on the Sui stack
+
+| Piece | How PULSAR uses it |
+| --- | --- |
+| **Sui Move** | `pulsar::drop` is a drop factory: editions, schedules (on-chain `Clock`), per-wallet limits, exact-payment mints, pause, withdraw, and events for indexing. `pulsar::protocol` holds a capped fee and lifetime stats. |
+| **Seal** | `seal_approve` releases keys only if the caller owns a `Pass` for that drop **and** the identity is prefixed by the drop's ID, so a pass for one drop can never unlock another. Creators preview their own work via `seal_approve_creator`. |
+| **Walrus** | Covers and ciphertexts live on Walrus. Uploads fail over across seven independent testnet publishers (Mysten's public one ran out of WAL), and the `Blob` object is sent to the creator's address. |
+| **Kiosk** | `pulsar::royalty` adds a `TransferPolicy<Pass>` rule that charges each drop's own `royalty_bps` on resales and pays it into the drop's revenue. |
+| **zkLogin (Enoki)** | Optional "Continue with Google" wallet. Enabled by setting two env vars. |
+| **Sponsored transactions** | Optional `/api/sponsor` endpoint (Enoki). It only sponsors PULSAR's own Move calls, rate limits each sender, and falls back to self-paid gas if unavailable. |
+| **gRPC + GraphQL** | Public fullnodes no longer serve JSON-RPC. Objects are read over gRPC and decoded from BCS; drop discovery and mint feeds come from GraphQL event queries. |
+
+## Business model
+
+* **Protocol fee:** 2.5% of every primary sale, enforced in Move and hard-capped at 10%, so creators know the worst case.
+* **Creator-set royalties:** collected on-chain on resales, 0–20%, set per drop.
+* **Room to grow:** featured placements, fiat on-ramps for fans, and label/collective tooling (see [ROADMAP.md](ROADMAP.md)).
+
+## Security model
+
+* **No secrets in the browser.** The v1 app shipped a sponsor API key in its JavaScript bundle. v2 uploads directly to public Walrus publishers, and the only secret (`ENOKI_PRIVATE_KEY`) lives server-side.
+* **Access control is on-chain.** Seal key servers decide by dry-running `seal_approve` against the chain, not by trusting the app.
+* **One `SealClient` per account.** The SDK caches derived keys, so the app never shares a client across wallet switches. The live e2e test verifies a non-holder is denied.
+* **Bounded sponsorship.** An allowlist of Move call targets, recipient restriction, and per-sender rate limits.
+* **Immutable content.** `publish` is one-shot: once live, a drop's content can't be swapped from under its collectors.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and [SECURITY.md](SECURITY.md) to report an issue.
+
+## Quickstart
+
+Requires Node 22+. Contract IDs default to the testnet deployment above, so no configuration is needed.
+
+```bash
+cd frontend
+npm install
+npm run dev        # app + API routes on http://localhost:5173
+```
+
+Optional features are switched on by environment variables (see [`frontend/.env.example`](frontend/.env.example)):
+
+| Variable | Enables |
+| --- | --- |
+| `VITE_ENOKI_API_KEY`, `VITE_GOOGLE_CLIENT_ID` | Google sign-in via zkLogin |
+| `ENOKI_PRIVATE_KEY` (server only) | Gas sponsorship |
+
+## Testing
+
+| Suite | Command | What it covers |
+| --- | --- | --- |
+| Move unit tests (26) | `cd move && sui move test` | fee split, editions, schedule, supply and wallet limits, payment, cap ownership, Seal policy, kiosk royalties |
+| App unit tests (36) | `cd frontend && npm test` | BCS decoding, formatting, form validation vs. on-chain limits, Seal identity, Walrus failover, API guards |
+| Live end-to-end | `cd frontend && node scripts/e2e.ts` | real testnet: upload → create → encrypt → publish → mint → holder decrypts → stranger denied |
+
+CI runs the Move and app suites on every push.
+
+## Repository
 
 ```
-                  ┌─────────────────────────────────────────┐
-                  │          Connected Wallet User          │
-                  └────────────────────┬────────────────────┘
-                                       │
-                    Selects Image &    │  Signs Transaction
-                    Inputs Metadata    │  for PTB
-                                       ▼
-                  ┌─────────────────────────────────────────┐
-                  │       Frontend Client Application       │
-                  │          (React + TypeScript)           │
-                  └──────┬───────────────────────────┬──────┘
-                         │                           │
-         Multipart Form  │                           │  Execute Move Call
-         Upload Payload  │                           │  (mint_nft)
-                         ▼                           ▼
-  ┌─────────────────────────────┐             ┌─────────────┐
-  │  Krilly Sponsor REST API    │             │ Sui Testnet │
-  │  (v1/upload Gateway)        │             │ Blockchain  │
-  └──────────────┬──────────────┘             └──────┬──────┘
-                 │                                   │
-                 │ Pays Storage                      │  Creates Object
-                 ▼                                   ▼
-          ┌─────────────┐                     ┌─────────────┐
-          │   Walrus    │                     │  PulsarNFT  │
-          │   Storage   │                     │   Object    │
-          │   Network   │                     └─────────────┘
-          └─────────────┘
+move/                  Sui Move package (protocol, drop, royalty) + tests
+frontend/
+  src/lib/             chain, storage and crypto logic (shared by app and scripts)
+  src/pages/           Home, Explore, Drop, Create, Studio, Vault
+  src/components/      design system, pulsar canvas, media viewer
+  api/                 Vercel functions: health, sponsor, execute
+  scripts/             publish, seed, e2e, demo asset generator
+deployments/           published object IDs per network
 ```
 
----
+## Deploy
 
-## 📝 Smart Contract Structure
+Vercel, with **Root Directory** set to `frontend`. `vercel.json` handles SPA routing and the `/api` functions. Details in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-The smart contracts are written in **Sui Move (2024 Edition)** and located in the `move/` directory.
+## License
 
-### Core Data Models
-* **`CollectionConfig` (Shared Object):** Controls global mint variables:
-  * `mint_price`: Configured in MIST (e.g., `100_000` MIST = `0.0001` SUI).
-  * `max_supply`: Total allowed items in the collection.
-  * `current_supply`: Number of minted tokens.
-  * `treasury`: Balance holding the collected SUI proceeds.
-  * `admin`: Owner address authorized to change collection states.
-  * `is_active`: Flag to freeze or enable minting.
-* **`PulsarNFT` (Owned Object):** The minted asset representation:
-  * `number`: The sequential index of the NFT.
-  * `name` & `description`: Metadata strings.
-  * `image_url`: Resolvable Walrus aggregator address.
-  * `blob_id` & `sponsored_blob_id`: Cryptographic storage keys.
-* **`AdminCap` (Owned Object):** An administrative capability token that authorizes treasury withdrawals, pricing adjustments, and contract state changes.
-
-### Main Entry Points
-* `mint_nft(...)`: Public function. Checks supply limits, verifies payment coin value, splits exact mint fees into the treasury, issues refunds for overpayment, and transfers the `PulsarNFT` to the caller.
-* `admin_withdraw(...)`: Admin function. Withdraws accumulated SUI treasury funds to the admin address.
-* `set_active(...)`: Admin function. Pauses or resumes minting sequences.
-* `set_mint_price(...)`: Admin function. Modifies the required mint price.
-
----
-
-## 💻 Technical Stack
-
-* **Contracts:** Sui Move 2024 Edition (`sui-framework` dependency).
-* **Frontend:** React 18 + TypeScript + Vite.
-* **Wallet Connection:** `@mysten/dapp-kit-react` (v2.0+) and `@mysten/sui` (v2.17.0) utilizing standard `SuiJsonRpcClient` providers.
-* **Decentralized Storage:** Walrus via Krilly Sponsor API.
-* **Design Guidelines:** Custom "Obsidian/Slate" UI system featuring flat borders, high typographic hierarchy (using `Outfit` and `Inter`), and custom SVG schematics (no cartoon emojis or gradients).
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites
-Ensure you have the following installed:
-* [Sui CLI Tools](https://docs.sui.io/guides/developer/getting-started/sui-install) (v1.20+)
-* [Node.js](https://nodejs.org/) (v18.x or higher) and npm (v9.x or higher)
-
-### 2. Smart Contract Deployment
-1. Navigate to the contract folder:
-   ```bash
-   cd move
-   ```
-2. Compile the package to verify correct dependencies:
-   ```bash
-   sui move build
-   ```
-3. Publish the module to Sui Testnet:
-   ```bash
-   sui client publish --gas-budget 200000000
-   ```
-4. Extract the published `Package ID` and the newly initialized shared `CollectionConfig` ID from the terminal transaction response.
-
-### 3. Frontend Configuration
-1. Navigate to the client directory:
-   ```bash
-   cd ../frontend
-   ```
-2. Copy the template environment configuration file:
-   ```bash
-   cp .env.example .env
-   ```
-3. Open `.env` and fill in the required variables:
-   ```env
-   VITE_WALRUS_SPONSOR_API_KEY=sbk_live_...
-   VITE_SUI_NETWORK=testnet
-   VITE_PACKAGE_ID=0x...          # Insert Package ID
-   VITE_COLLECTION_CONFIG_ID=0x... # Insert CollectionConfig ID
-   ```
-
-### 4. Running Locally
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Launch the Vite development server:
-   ```bash
-   npm run dev
-   ```
-3. Open `http://localhost:5173` (or the fallback port output by the console) in your web browser.
-
----
-
-## ⚙️ How Sponsored Uploading Works
-
-PULSAR leverages a customized REST interface to communicate with the Krilly sponsor nodes.
-
-1. **Payload Assembly:** When the user drops a file and enters details, the client builds a multipart payload containing the file, creator's wallet address, and storage duration (epochs).
-2. **Authorization:** The upload request is signed with a developer API key (`sbk_live_...` prefix) and transmitted via HTTPS:
-   ```http
-   POST https://walrus-sponsor.krill.tube/v1/upload
-   Authorization: Bearer <API_KEY>
-   ```
-3. **Response Output:** The gateway sponsors the gas, registers the storage slots on Walrus, and returns:
-   * `blob_id`: The cryptographic hash of the file.
-   * `sponsored_blob_id`: The ID of the on-chain sponsor transaction.
-   * `tx_digest`: The Sui transaction hash.
-4. **On-chain Storage:** The client submits a Sui transaction passing this `blob_id` directly to `mint_nft`, creating a permanent reference.
-
----
-
-## 📜 Documentation Index
-
-To assist developers, the following comprehensive guides are available:
-* [ARCHITECTURE.md](./ARCHITECTURE.md): Explains deep design trade-offs, system interactions, and directories.
-* [API.md](./API.md): Documents endpoints, parameter schemas, and server response shapes.
-* [DEPLOYMENT.md](./DEPLOYMENT.md): Guides mainnet and testnet rollouts, environment values, and rollback guidelines.
-* [SECURITY.md](./SECURITY.md): Outlines private vulnerability disclosures and smart contract safety policies.
-* [CONTRIBUTING.md](./CONTRIBUTING.md): Lays out code conventions, branch names, and conventional commit rules.
-* [ROADMAP.md](./ROADMAP.md): Reviews target milestones and active debugging items.
-* [TESTING.md](./TESTING.md): Details Move unit testing commands and local contract validation checks.
-* [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md): Community engagement standards and expected behaviors.
-
----
-
-## 📄 License
-
-This project is licensed under the terms of the [MIT License](./LICENSE).
+[MIT](LICENSE)
