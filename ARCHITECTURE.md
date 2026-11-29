@@ -1,114 +1,109 @@
-# System Architecture: PULSAR NFT Launchpad
+# Architecture
 
-This document describes the architectural layout, system components, data flows, and design decisions of the **PULSAR NFT Launchpad**.
-
----
-
-## 1. System Overview
-
-PULSAR is a decentralized NFT launchpad deployed on the Sui Testnet, utilizing Walrus decentralized storage for hosting digital assets (cosmic neutron star artwork). It provides a gas-less, zero-WAL-overhead image storage experience by leveraging the **Krilly Walrus Sponsor SDK** to pay for storage fees on behalf of users.
-
-The minting process operates in a two-stage sequential pipeline:
-1. **Upload Stage (Off-chain):** The user selects a digital asset and uploads it to Walrus via the Krilly Sponsor API using an authorized developer key. Krilly sponsors the storage reservation and returns content-addressed identifiers (`blob_id` and `sponsored_blob_id`).
-2. **Mint Stage (On-chain):** The frontend constructs a Programmable Transaction Block (PTB) using the `@mysten/sui` and `@mysten/dapp-kit` libraries. The user signs the transaction block, which transfers SUI payment to the contract's shared `CollectionConfig` object and creates a unique `PulsarNFT` object owned by the minter.
-
----
-
-## 2. Directory Structure
-
-```
-/home/ebendttl/PULSAR
-├── ARCHITECTURE.md                  # This document
-├── LICENSE                          # MIT License
-├── README.md                        # Quick start guide
-├── memory.md                        # Persistent state ledger and developer log
-├── publish_output.txt               # Raw smart contract deployment logs
-├── move/                            # Sui Move Smart Contracts
-│   ├── Move.toml                    # Package manifest defining dependencies & addresses
-│   ├── Move.lock                    # Dependency lockfile
-│   └── sources/
-│       └── launchpad.move           # Core launchpad contract module
-└── frontend/                        # Web Client Application
-    ├── package.json                 # Frontend dependencies and build configurations
-    ├── tsconfig.json                # TypeScript compiler config
-    ├── vite.config.ts               # Vite bundler config [NEEDS INPUT: not viewed, assumed present]
-    ├── index.html                   # HTML entrypoint loading Orbitron, Syne, and Inter fonts
-    └── src/
-        ├── App.tsx                  # Root layout, router-equivalent view, and error boundaries
-        ├── main.tsx                 # Web entry point rendering App with Sui providers
-        ├── config.ts                # Configuration constants (package IDs, API URLs)
-        ├── dapp-kit.ts              # Sui JsonRpcClient initialization
-        ├── walrus.ts                # Krilly Walrus Sponsor REST API wrapper
-        ├── vite-env.d.ts            # Vite client type definitions
-        ├── styles/
-        │   └── globals.css          # Premium Obsidian/Slate theme styles
-        ├── hooks/
-        │   ├── useCollection.ts     # Hook to fetch shared CollectionConfig state
-        │   └── useMintNFT.ts        # Hook to execute Walrus upload and Sui transaction blocks
-        └── components/
-            ├── Header.tsx           # Global site navigation and wallet connect triggers
-            ├── CollectionBanner.tsx # Dynamic collection state metrics (price, status, supply)
-            ├── MintCard.tsx         # Stateful layout managing steps
-            ├── UploadStep.tsx       # File upload interface and form validation
-            ├── MintStep.tsx         # Transaction status, receipt preview, and trigger button
-            └── SuccessModal.tsx     # Successful mint celebration with explorer links
-```
-
----
-
-## 3. Data Flow
-
-The diagram below details the data flow from file selection to transaction finality on the Sui blockchain.
+PULSAR has three layers: Move contracts on Sui, a static React app, and three optional serverless functions. The app talks to Sui, Walrus and Seal directly. The functions exist only to hold a sponsorship secret.
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Connected Wallet User
-    participant FE as Frontend Client
-    participant Krilly as Krilly Sponsor API
-    participant Sui as Sui Testnet Node
-    participant Walrus as Walrus Aggregator
-
-    User->>FE: Select image file & input metadata
-    FE->>Krilly: POST /v1/upload (File, creator_address, epochs) with Bearer Token
-    Note over Krilly: Validates API key and pays WAL storage fee
-    Krilly-->>FE: Return upload metadata (blob_id, sponsored_blob_id, tx_digest)
-    FE->>User: Request transaction signature for PTB
-    Note over FE: Builds PTB with payment coin split & Move call
-    User->>FE: Sign transaction
-    FE->>Sui: Execute signed transaction block
-    Note over Sui: Invokes pulsar::launchpad::mint_nft
-    Note over Sui: Joins payment to CollectionConfig treasury balance
-    Note over Sui: Creates PulsarNFT object
-    Sui-->>FE: Return transaction effects (changedObjects, digest)
-    FE->>Walrus: Verify image availability (HEAD /v1/{blob_id})
-    Walrus-->>FE: Return 200 OK
-    FE->>User: Display SuccessModal (Sui Object ID & Transaction Explorer Link)
+flowchart LR
+    subgraph Browser
+      UI[React app]
+      LIB[src/lib<br/>BCS · PTBs · Seal · Walrus]
+    end
+    subgraph Vercel
+      API[/api/sponsor · /api/execute · /api/health/]
+    end
+    UI --> LIB
+    LIB -- gRPC --> FN[Sui fullnode]
+    LIB -- GraphQL --> IDX[Sui GraphQL indexer]
+    LIB -- PUT/GET --> WAL[Walrus publishers + aggregator]
+    LIB -- fetch keys --> SEAL[Seal key servers]
+    SEAL -- dry-run seal_approve --> FN
+    UI -. optional .-> API -- Enoki --> FN
 ```
 
----
+## Move package (`move/`)
 
-## 4. Key Design Decisions & Tradeoffs
+### `pulsar::protocol`
 
-### 4.1. Upload-to-Walrus-First Pipeline
-* **Decision:** The asset must be fully uploaded and locked on the decentralized storage network before the blockchain transaction begins.
-* **Tradeoff:** If the user cancels the process after the upload completes but before initiating the mint transaction, or if the blockchain transaction fails, the sponsored storage space remains occupied on Walrus. However, this is preferred over the reverse, since storing file identifiers requires an immutable content address (`blob_id`) to be present during Move contract execution.
+A shared `Protocol` object holds the fee in basis points (default 250, max 1,000), accrued fees, and lifetime counters (`total_drops`, `total_passes`, `total_volume`). `AdminCap` can change the fee within the cap and withdraw fees. The `drop` module calls `take_fee`, `record_drop` and `record_mint`, which are `public(package)`.
 
-### 4.2. Shared Object Configuration (`CollectionConfig`)
-* **Decision:** Global metadata, price parameters, and current supplies are stored inside a single shared `CollectionConfig` object rather than inside contract storage or package metadata.
-* **Tradeoff:** Shared objects require consensus sequencing on Sui, which adds a minimal latency overhead compared to immutable reads. However, this allows administrative wallets holding the `AdminCap` to adjust the price or pause the contract on the fly, which would be impossible with immutable package structures.
+### `pulsar::drop`
 
-### 4.3. Client Standard Alignment (Sui 2.0+)
-* **Decision:** Frontend uses `SuiJsonRpcClient` from `@mysten/sui/jsonRpc` and queries transaction changes via `changedObjects` rather than the deprecated `effects.created` property.
-* **Tradeoff:** Modernizes the codebase to prevent build failures on newer version releases of `@mysten/sui` (v2.x), though it deprecates compatibility with older packages using outdated indexers.
+| Object | Ownership | Purpose |
+| --- | --- | --- |
+| `Drop` | shared | Metadata, Walrus blob IDs, economics, schedule, revenue balance, per-wallet mint table |
+| `CreatorCap` | owned by creator | Authorises `publish`, `set_paused`, `withdraw`, `seal_approve_creator` for one drop |
+| `Pass` | owned by fan (`key + store`) | Edition number, drop ID, display fields; the access key |
 
----
+**Lifecycle**
 
-## 5. Architectural Safeguards (Do Not Change Without Team Review)
+1. `create_drop` validates every input (lengths, category, supply 1–100,000, royalty ≤ 20%, wallet limit ≤ supply, end after start), shares a draft `Drop`, and returns a `CreatorCap`.
+2. The client encrypts the work under an identity that starts with the drop's object ID. This is why creation and publishing are two transactions: the ID doesn't exist until the first one lands.
+3. `publish` attaches the ciphertext blob and flips the drop live. It can only happen once.
+4. `mint` checks live, not paused, inside the schedule, supply remaining, **exact** payment, and the wallet limit. It splits the fee, records the collector, and returns the `Pass` so it composes in PTBs.
 
-The following design features are critical for system operation:
+**Events:** `DropCreated`, `DropPublished`, `PassMinted`, `RevenueWithdrawn`, `DropPauseToggled`. The app discovers drops and builds feeds and sales charts from these, with no database.
 
-* **Sponsor API Authentication (`walrus.ts`):** The authorization header must include the `Bearer` prefix and verify that keys start with `sbk_live_`. Modifying this validation pattern will cause silent endpoint failures.
-* **Creator Address Binding:** The upload POST request to Krilly *must* append the user's `creator_address`. Omitting this field will result in a `402 (Payment Required)` or parameter mismatch error from the Krilly sponsor nodes.
-* **Transaction Output Parsing (`MintStep.tsx` & `useMintNFT.ts`):** The logic extracts the newly created object ID by searching for `idOperation === "Created"` within `effects.changedObjects`. Avoid using deprecated `.created` arrays as they do not exist in standard `@mysten/sui` v2+ types.
-* **No Inline Gradients or Glows:** All layout styling and surface tokens must reference CSS variables defined in `globals.css` (e.g., `var(--bg-primary)`, `var(--border)`). Avoid introducing inline styles or raw color codes that break the dark "Obsidian/Slate" aesthetic framework.
+**Seal policy**
+
+```move
+entry fun seal_approve(id: vector<u8>, pass: &Pass, drop: &Drop) {
+    assert!(pass.drop_id == object::id(drop), ENoAccess);
+    assert!(is_drop_identity(&id, drop), ENoAccess);
+}
+```
+
+The identity-prefix check is essential. Without it, an attacker could create their own drop, mint its pass, and present it alongside someone else's identity bytes. Pass ownership itself is enforced by Sui: an owned object can only be an input to a transaction whose sender owns it, and Seal dry-runs with the session-key address as sender.
+
+**Display.** Display V1 (`display::new`) now aborts on-chain, so `init` only claims the `Publisher`. The deploy script registers a Display V2 object through `0x2::display_registry`.
+
+### `pulsar::royalty`
+
+`init` claims a second `Publisher` via its own one-time witness. That is valid because publishers are per-package, and it avoids a module dependency cycle. It creates a shared `TransferPolicy<Pass>` with a rule whose `pay` function:
+
+* asserts the request's item is the given `Pass` and that the pass belongs to the given `Drop`
+* charges `paid × drop.royalty_bps / 10,000`, which must be exact
+* deposits into the drop's revenue and adds the receipt
+
+## App (`frontend/`)
+
+### `src/lib`: logic with no React
+
+| Module | Responsibility |
+| --- | --- |
+| `config.ts` | Network, contract IDs (defaulting to `deployments/testnet.json`), Walrus publishers, Seal servers |
+| `bcs.ts`, `models.ts` | BCS layouts mirroring Move structs; decoded models; `dropPhase` mirrors `mint`'s rules |
+| `transactions.ts` | PTB builders. Mint payment uses `coinWithBalance`, which works whether or not gas is sponsored |
+| `queries.ts` | gRPC object reads, GraphQL event queries |
+| `seal.ts` | Identity construction, encryption, session keys, `seal_approve` transaction kinds for decryption |
+| `walrus.ts` | Upload with publisher rotation and failover, owner-directed Blob objects |
+| `launchForm.ts` | Validation that mirrors on-chain limits, including UTF-8 byte lengths |
+
+The same modules power `scripts/e2e.ts` and `scripts/seed.ts` (Node 22 runs TypeScript directly), so the live end-to-end test exercises the exact code the UI uses.
+
+### Hooks
+
+* `useExecute`: sponsored path (build kind → `/api/sponsor` → wallet signs → `/api/execute`) with automatic self-pay fallback. A user rejection is never silently retried.
+* `useLaunch`: cover → create → encrypt → store → publish, with per-step progress. Steps 3–5 are reusable, so the Studio can finish a draft whose launch was interrupted.
+* `useUnlock`: one `SealClient` per account, cached session key, decrypts to an object URL.
+
+### The pulsar visual
+
+`PulsarCanvas` projects two beams swept around a tilted rotation axis (52° magnetic inclination). A beam that swings toward the viewer shortens and flares, which is the real pulsar mechanism. `useMints` dispatches a pulse event for every new on-chain `PassMinted`, and each one emits a shockwave ring. The canvas pauses offscreen and respects `prefers-reduced-motion`.
+
+## API (`frontend/api/`)
+
+Web-standard handlers (`GET`/`POST` exports), run by Vercel in production and by a Vite middleware in development.
+
+| Route | Behaviour |
+| --- | --- |
+| `GET /api/health` | `{ ok, network, sponsorship }` |
+| `POST /api/sponsor` | `{ sender, transactionKindBytes }` → Enoki sponsored `{ bytes, digest }`. Allowlisted targets, recipient restricted to sender, 20 requests per 10 minutes per sender |
+| `POST /api/execute` | `{ digest, signature }` → executes the sponsored transaction |
+
+Without `ENOKI_PRIVATE_KEY`, sponsor and execute return `501` and the app pays gas from the user's wallet.
+
+## Known limits (testnet)
+
+* Files up to 10 MB, a practical limit of public Walrus publishers.
+* Mint feeds read the latest 50 `PassMinted` events; an indexer is on the roadmap for scale.
+* The sponsor rate limiter is per serverless instance; Enoki's own quotas are the backstop.
