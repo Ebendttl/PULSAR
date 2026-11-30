@@ -1,38 +1,29 @@
 # Changelog
 
-All notable changes to the PULSAR NFT Launchpad will be documented in this file.
+## 2.0.0 (2026-12-02)
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+A ground-up rebuild: from a single-collection NFT minter to a creator drop platform.
 
----
+### Contracts
+- New `protocol`, `drop` and `royalty` modules replace `launchpad`.
+- Any creator can launch drops with schedules, per-wallet limits, exact-payment mints, pause and withdrawals.
+- Seal access policy that checks pass ownership and drop-ID identity prefixes.
+- Kiosk `TransferPolicy<Pass>` royalty rule.
+- Indexable events; capped protocol fee; Display V2 via `display_registry`.
+- 26 Move unit tests.
 
-## [Unreleased]
+### App
+- New identity and design system; mobile-first layout with a bottom tab bar.
+- Home, Explore, Drop, Create, Studio and Vault, all driven by live chain data.
+- In-browser Seal encryption and decryption; media viewer with an audio visualiser.
+- Walrus uploads with publisher failover; no API keys in the bundle.
+- Migrated from JSON-RPC (no longer served by public fullnodes) to gRPC and GraphQL.
+- Optional zkLogin and Enoki sponsorship through Vercel functions.
+- 36 unit tests, a live end-to-end script, CI.
 
-### Added
-- Created `vite-env.d.ts` typescript type definition file to expose Vite environment variables globally.
-- Introduced custom vector SVG schematic of a pulsar star for unclaimed gallery items in `NFTGallery.tsx`.
-- Integrated vector link and clipboard copy icons in `MintStep.tsx` and cloud-upload arrow SVG inside `UploadStep.tsx`.
+### Removed
+- Fake "live system feed" and hardcoded demo NFTs.
+- Committed `node_modules`, build output and the embedded sponsor key.
 
-### Changed
-- Upgraded DApp kit integration client structure in `src/dapp-kit.ts` from `SuiGrpcClient` to `SuiJsonRpcClient` (imported from `@mysten/sui/jsonRpc`) to conform with Sui 2.0+ SDK standards.
-- Refactored transaction parsing in `MintStep.tsx` and `useMintNFT.ts` to locate created object IDs via `changedObjects` and `idOperation === "Created"` within Sui TransactionEffects.
-- Redeveloped application design system in `globals.css` removing neon colors, glowing components, starfields, and multi-stop gradients in favor of an intentional Obsidian/Slate theme.
-- Cleaned up `SuccessModal.tsx` by removing distracting confetti rendering loops and starburst rays.
-- Removed all emoji placeholders from component headings and upload zones, replacing them with professional SVGs.
-
-### Fixed
-- Fixed TypeScript compile-time errors relating to undefined `import.meta.env` declarations.
-- Resolved compilation error `TS2322` by typecasting `defaultNetwork` to `"testnet" | "mainnet"` within `dapp-kit.ts`.
-- Resolved type mismatch errors in transaction effects processing.
-
----
-
-## [1.0.0] - 2026-06-20
-
-### Added
-- Core Sui Move contract (`launchpad.move`) implementing `CollectionConfig` shared config state, `PulsarNFT` owned tokens, and administrative capability gates (`AdminCap`).
-- Integrated Krilly Walrus Sponsor REST SDK payload constructor in `walrus.ts` to support zero-WAL image hosting.
-- Set up React dashboard with `@mysten/dapp-kit` for wallet connections and Programmable Transaction Block (PTB) composition.
-- Deployed smart contracts on Sui Testnet (`0xf5935b16c60796a89c9beae130e8932fafa31ac744a4076a3c7ba4cdf02cf180`).
-- Funded sponsor workspace address (`0x0dbd...5472`) with `0.5 SUI` to sponsor upload gas fees.
+## 1.0.0 (2026-05-21)
+- Single PULSAR collection (31 supply) minted with images uploaded via a Walrus sponsor API.

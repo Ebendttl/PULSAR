@@ -1,101 +1,43 @@
-# Deployment Guide: PULSAR NFT Launchpad
+# Deployment
 
-This guide provides the instructions for deploying, updating, and rolling back both the Sui Move smart contract and the React frontend client.
+## App (Vercel)
 
----
+1. Import the repository in Vercel and set **Root Directory** to `frontend`. The framework preset (Vite) is read from `vercel.json`.
+2. Optional environment variables:
 
-## 1. Environment Variables Configuration
+   | Variable | Scope | Purpose |
+   | --- | --- | --- |
+   | `VITE_ENOKI_API_KEY` | client | Enoki **public** key for Google sign-in |
+   | `VITE_GOOGLE_CLIENT_ID` | client | Google OAuth client ID (add your Vercel domain as an authorised origin and redirect URI) |
+   | `ENOKI_PRIVATE_KEY` | **server only** | Enoki **private** key for `/api/sponsor`; never prefix with `VITE_` |
+   | `VITE_PACKAGE_ID`, `VITE_PROTOCOL_ID` | client + server | Only if you deploy your own contracts |
 
-Create a `.env` file in the `frontend/` directory by copying `.env.example`. The following environment parameters must be set:
+3. Deploy. `vercel.json` rewrites every non-`/api` path to `index.html` and serves hashed assets with immutable caching.
 
-| Variable Name                  | Required | Description                                                         | Example Value |
-|--------------------------------|----------|---------------------------------------------------------------------|---------------|
-| `VITE_WALRUS_SPONSOR_API_KEY`  | Yes      | API developer key from Krilly Walrus Sponsor dashboard.             | `sbk_live_Dsjx_jtKbN30...` |
-| `VITE_SUI_NETWORK`             | Yes      | Active Sui blockchain network environment (`testnet`, `mainnet`).    | `testnet` |
-| `VITE_PACKAGE_ID`              | Yes      | Hex-encoded object address of the published smart contract package. | `0xf5935b16c60796a89c9beae...` |
-| `VITE_COLLECTION_CONFIG_ID`    | Yes      | Hex-encoded object ID of the shared CollectionConfig object.        | `0xac03d986504fa12774d133ab...` |
+In the Enoki portal, allow the app's domain, enable sponsorship on testnet, and keep the sponsored targets aligned with `ALLOWED_TARGETS` in `api/sponsor.ts`.
 
----
+> Any `VITE_*` variable is compiled into public JavaScript. Only `ENOKI_PRIVATE_KEY` is secret.
 
-## 2. Step-by-Step Deployment Process
+## Contracts
 
-### Step 2.1: Publish the Move Contract
-1. Navigate to the `move/` directory:
-   ```bash
-   cd move
-   ```
-2. Build the contract package to check for errors:
-   ```bash
-   sui move build
-   ```
-3. Publish the package to Sui Testnet:
-   ```bash
-   sui client publish --gas-budget 200000000
-   ```
-4. From the execution output, extract and record:
-   * **Package ID** (under `Published Objects`)
-   * **CollectionConfig Object ID** (created under `Shared Objects` or `Created Objects`)
+The package is already live on testnet (see `deployments/testnet.json`). To publish your own:
 
-### Step 2.2: Configure & Build the Frontend Client
-1. Navigate to the `frontend/` directory:
-   ```bash
-   cd ../frontend
-   ```
-2. Populate the `.env` file with the extracted Package ID, CollectionConfig ID, and your Krilly Sponsor API key.
-3. Install dependencies:
-   ```bash
-   npm install
-   ```
-4. Compile and bundle static files:
-   ```bash
-   npm run build
-   ```
-   This generates optimized static files inside `frontend/dist/`.
-* **Target Platform:** Netlify (configured to serve static Vite assets from `/frontend/dist`).
+```bash
+cd frontend
+node scripts/publish.ts testnet     # signs with SUI_PRIVATE_KEY or the active Sui CLI key
+```
 
-### Step 2.3: Configure Netlify Deployment
-1. Log in to the Netlify Dashboard and click **Add new site** -> **Import an existing project**.
-2. Connect your Git repository.
-3. In the build settings, configure:
-   * **Base directory:** `frontend`
-   * **Build command:** `npm run build`
-   * **Publish directory:** `frontend/dist`
-4. Under **Site Configuration** -> **Environment variables**, inject the 4 required environment variables listed in Section 1.
-5. Deploy the site. To support direct client-side reload routes, ensure a `_redirects` file containing `/* /index.html 200` is present in the publish directory.
+The script compiles with the Sui CLI, publishes over gRPC, registers the `Pass` Display V2 object, and writes the new IDs to `deployments/testnet.json`. The app and `api/sponsor.ts` (`DEFAULT_PACKAGE_ID`; a unit test guards drift) pick them up.
 
----
+## Demo content
 
-## 3. Rollback Procedures
+```bash
+python3 scripts/demo_assets.py ./demo-assets   # original art, audio, text
+node scripts/seed.ts ./demo-assets             # launches five drops
+```
 
-### Move Smart Contract Rollback
-Sui smart contract packages are immutable once published. You cannot overwrite an existing package ID.
-To rollback a contract update:
-1. Re-deploy the target package from a previous stable git commit.
-2. Record the newly created Package ID and CollectionConfig ID.
-3. Update the frontend environment variables (`VITE_PACKAGE_ID` and `VITE_COLLECTION_CONFIG_ID`) in `.env`.
-4. Re-build and re-deploy the frontend.
+## Verify a deployment
 
-### Frontend Rollback
-To rollback client interface modifications:
-1. Revert to the last stable git tag or commit on your main branch.
-2. Trigger a rebuild and deployment via your hosting provider console, or re-run `npm run build` and re-upload the `dist/` folder manually.
-
----
-
-## 4. Monitoring & Alerting
-
-* **Monitoring Setup:** [NEEDS INPUT: System health monitoring, transaction logging, or analytics dashboards are not configured in this codebase].
-
----
-
-## 5. Common Deployment & Runtime Failure Points
-
-1. **Walrus Upload Fails with HTTP 402:**
-   * *Cause:* The Krilly sponsor API key workspace has run out of SUI gas funding or WAL storage credits.
-   * *Fix:* Deposit SUI to the Krilly workspace deposit address or purchase WAL Storage Credits through the Krilly console.
-2. **Move Execution Mismatches:**
-   * *Cause:* The `VITE_PACKAGE_ID` or `VITE_COLLECTION_CONFIG_ID` environment variables do not match the active network node config.
-   * *Fix:* Check `VITE_SUI_NETWORK` and ensure the object addresses match the target network.
-3. **TypeScript Build Failures:**
-   * *Cause:* Outdated client declarations or type changes in `@mysten/sui` dependencies.
-   * *Fix:* Verify that `vite-env.d.ts` is present and that client endpoints resolve using modern `changedObjects` outputs instead of deprecated `effects.created`.
+```bash
+node scripts/e2e.ts    # live: upload, create, encrypt, publish, mint, decrypt, deny
+```
