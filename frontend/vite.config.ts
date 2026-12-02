@@ -50,12 +50,11 @@ export default defineConfig(({ mode }) => {
       sourcemap: true,
       rollupOptions: {
         output: {
-          // Long-lived vendor chunks: app deploys don't bust SDK caches.
+          // Long-lived vendor chunks for dependency-free libraries only.
+          // The @mysten packages import each other in cycles; splitting them
+          // across chunks breaks class inheritance at load time.
           manualChunks: {
             react: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
-            sui: ["@mysten/sui/grpc", "@mysten/sui/graphql", "@mysten/sui/transactions", "@mysten/sui/bcs"],
-            wallet: ["@mysten/dapp-kit-react", "@mysten/enoki"],
-            seal: ["@mysten/seal"],
             motion: ["motion/react"],
           },
         },
