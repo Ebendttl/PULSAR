@@ -30,7 +30,11 @@ export function Home() {
       .slice(0, 6);
   }, [drops.data, now]);
 
-  const titles = useMemo(() => new Map((drops.data ?? []).map((d) => [d.id, d.title])), [drops.data]);
+  const titles = useMemo(
+    () => new Map((drops.data ?? []).filter((d) => !isTestDrop(d)).map((d) => [d.id, d.title])),
+    [drops.data],
+  );
+  const tickerMints = useMemo(() => (mints.data ?? []).filter((m) => titles.has(m.dropId)).slice(0, 14), [mints.data, titles]);
   const creatorShare = stats.data ? bpsToPercent(10_000 - stats.data.feeBps) : "97.5%";
 
   return (
@@ -72,12 +76,12 @@ export function Home() {
         </motion.div>
       </section>
 
-      {mints.data && mints.data.length > 0 && (
+      {tickerMints.length > 0 && (
         <section className="ticker" aria-label="Recent mints">
           <div className="ticker-track">
             {[0, 1].map((copy) => (
               <div className="ticker-group" key={copy} aria-hidden={copy === 1}>
-                {mints.data.slice(0, 14).map((m) => (
+                {tickerMints.map((m) => (
                   <span className="ticker-item" key={`${copy}-${m.passId}`}>
                     <span className="live-dot" />
                     <span className="mono">{shortAddress(m.buyer)}</span> collected{" "}
