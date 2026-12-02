@@ -43,7 +43,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 ## Enforcement and Reporting
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported by contacting the project maintainers at:
-* **Contact Email:** [NEEDS INPUT: Code of conduct reporting contact email]
+* **Contact:** the repository maintainer via GitHub ([@Ebendttl](https://github.com/Ebendttl)). For sensitive reports, use GitHub private vulnerability reporting.
 
 All complaints will be reviewed and investigated promptly and fairly. All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 
