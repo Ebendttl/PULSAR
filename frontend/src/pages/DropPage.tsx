@@ -1,7 +1,7 @@
 import { useCurrentAccount } from "@mysten/dapp-kit-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { openConnectModal } from "../components/ConnectButton.tsx";
 import { Countdown, Cover, PhasePill, Price, SupplyBar } from "../components/DropBits.tsx";
@@ -73,6 +73,14 @@ function DropView({ drop }: { drop: Drop }) {
   const [minting, setMinting] = useState(false);
   const [justMinted, setJustMinted] = useState<Pass | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
+  const buyRef = useRef<HTMLDivElement>(null);
+  const [buyVisible, setBuyVisible] = useState(true);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setBuyVisible(entry.isIntersecting));
+    if (buyRef.current) observer.observe(buyRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   const mine = useMemo(() => (passes.data ?? []).filter((p) => p.dropId === drop.id), [passes.data, drop.id]);
   const cap = caps.data?.find((c) => c.dropId === drop.id);
@@ -153,7 +161,7 @@ function DropView({ drop }: { drop: Drop }) {
           </p>
           {drop.description && <p className="drop-desc">{drop.description}</p>}
 
-          <div className="buy-box panel">
+          <div className="buy-box panel" ref={buyRef}>
             <div className="buy-row">
               <div>
                 <div className="dim mono buy-label">Price</div>
@@ -288,6 +296,20 @@ function DropView({ drop }: { drop: Drop }) {
           </div>
         </motion.div>
       </div>
+
+      {!buyVisible && phase === "live" && mine.length === 0 && (
+        <motion.div className="buy-sticky" initial={{ y: 80 }} animate={{ y: 0 }}>
+          <div>
+            <strong>{drop.title}</strong>
+            <span className="dim mono">
+              <Price mist={drop.price} /> · {drop.supply - drop.minted} left
+            </span>
+          </div>
+          <button className="btn btn-primary" onClick={mint} disabled={minting || atLimit}>
+            {minting ? <span className="spinner" /> : account ? "Collect" : "Sign in"}
+          </button>
+        </motion.div>
+      )}
 
       <div className="drop-lower">
         <section>
